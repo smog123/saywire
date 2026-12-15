@@ -1,0 +1,12 @@
+{
+  "name": "saywire",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:contract": "cargo test",
+    "e2e": "node scripts/testnet-e2e.mjs"
+  },
+  "dependencies": {
+    "@stellar/stellar-sdk": "^17.5.0"
+  }
+}
