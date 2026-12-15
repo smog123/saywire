@@ -7,3 +7,4 @@ node_modules/
 test_snapshots/
 *.db
 *.db-*
+.models/

@@ -8,6 +8,7 @@ Built on Stellar for Stellar Hacks: Full Orbit. It runs on **testnet with test d
 
 - **The assistant can't spend your money.** Each sender has a smart wallet contract controlled only by their passkey. The contract checks the fingerprint approval itself, on-chain. If the assistant mishears you, or its server is hacked, it holds no key to your wallet.
 - **The recipient needs nothing.** Money waits in an escrow contract and is unlocked by a secret in the link. The app pays every network fee.
+- **Voice is a request, never an approval.** Voices can be cloned and speech can be misheard, so every transfer still needs the sender's passkey.
 - **Nothing gets lost.** Uncollected money returns to the sender after 7 days.
 
 ## Try it
@@ -21,7 +22,9 @@ npm run setup   # creates testnet accounts, a test dollar and the contracts
 npm start       # open http://localhost:3000
 ```
 
-Type "Send 20 dollars to Mum for medicine" and follow the links.
+Type "Send 20 dollars to Mum for medicine", or press **Speak** and say it, then follow the links.
+
+The first start downloads a speech model of about 80 MB. Voice notes are turned into text on your own machine and never sent to another service.
 
 Optional settings, such as Telegram and Claude, are described in [`.env.example`](.env.example). Without Claude, built-in rules understand plain English requests.
 
@@ -56,6 +59,7 @@ sequenceDiagram
 | Passkey wallet contract | [`contracts/wallet`](contracts/wallet/src/lib.rs) |
 | Conversation and transfer logic | [`src/app.ts`](src/app.ts) |
 | Understanding requests | [`src/parse.ts`](src/parse.ts) |
+| Voice notes | [`src/voice.ts`](src/voice.ts) |
 | Stellar transactions | [`src/stellar.ts`](src/stellar.ts) |
 | Setup, approval and claim pages | [`public/`](public) |
 

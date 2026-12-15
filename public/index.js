@@ -1,4 +1,4 @@
-import { $, api, fail, show } from "/common.js";
+import { $, api, fail, Problem, show } from "/common.js";
 
 let last = 0;
 let loading;
@@ -32,7 +32,7 @@ async function say(text) {
 document.querySelector("form").addEventListener("submit", async (event) => {
   event.preventDefault();
   const text = $("text").value.trim();
-  const button = document.querySelector("form button");
+  const button = $("send");
   if (!text || button.disabled) return;
   show("error", false);
   button.disabled = true;
@@ -47,6 +47,51 @@ document.querySelector("form").addEventListener("submit", async (event) => {
     $("text").focus();
   }
 });
+
+// ---- Voice notes ----
+
+const MAX_RECORDING_MS = 28_000;
+let recorder;
+
+$("record").addEventListener("click", async () => {
+  if (recorder) return recorder.stop();
+  show("error", false);
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (event) => chunks.push(event.data);
+    recorder.onstop = async () => {
+      clearTimeout(timer);
+      recorder = undefined;
+      stream.getTracks().forEach((track) => track.stop());
+      $("record").disabled = true;
+      $("record").textContent = "Listening…";
+      try {
+        await sendVoice(new Blob(chunks));
+      } catch (error) {
+        fail(error);
+      } finally {
+        $("record").disabled = false;
+        $("record").textContent = "Speak";
+      }
+    };
+    const timer = setTimeout(() => recorder?.stop(), MAX_RECORDING_MS);
+    recorder.start();
+    $("record").textContent = "Stop";
+  } catch {
+    fail(new Problem("I can't use your microphone. Allow it in your browser, or type instead."));
+  }
+});
+
+async function sendVoice(blob) {
+  const context = new OfflineAudioContext(1, 1, 16_000); // decoding also resamples to 16 kHz
+  const samples = (await context.decodeAudioData(await blob.arrayBuffer())).getChannelData(0);
+  const pcm = Int16Array.from(samples, (s) => Math.max(-1, Math.min(1, s)) * 32767);
+  await api("voice", pcm);
+  await loading;
+  await refresh();
+}
 
 try {
   await refresh();

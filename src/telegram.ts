@@ -1,4 +1,5 @@
-import type { App, Reply } from "./app.ts";
+import { UserError, type App, type Reply } from "./app.ts";
+import { fromOggOpus, transcribe } from "./voice.ts";
 
 interface Update {
   update_id: number;
@@ -6,6 +7,7 @@ interface Update {
     chat: { id: number; type: string };
     from?: { first_name: string };
     text?: string;
+    voice?: { file_id: string; duration: number };
   };
 }
 
@@ -62,16 +64,30 @@ export class Telegram {
     }
   }
 
+  async #listen(voice: { file_id: string; duration: number }): Promise<string> {
+    if (voice.duration > 30) throw new UserError("Please keep voice notes under 30 seconds.");
+    const { file_path } = await this.#call<{ file_path: string }>("getFile", { file_id: voice.file_id });
+    const res = await fetch(`https://api.telegram.org/file/bot${this.#token}/${file_path}`,
+      { signal: AbortSignal.timeout(20_000) }).catch(() => undefined); // the error would include the token
+    if (!res?.ok) throw new Error("Telegram voice download failed");
+    return transcribe(await fromOggOpus(new Uint8Array(await res.arrayBuffer())));
+  }
+
   async #handle(app: App, { message }: Update) {
     if (!message || message.chat.type !== "private") return; // links must never land in a group
     const chatId = String(message.chat.id);
-    if (!message.text) return this.send(chatId, { text: "Please type your request for now." });
+    if (!message.text && !message.voice) return this.send(chatId, { text: "Please type your request or send a voice note." });
     let reply: Reply;
     try {
-      reply = await app.handleMessage(`telegram:${chatId}`, message.from?.first_name ?? "there", message.text);
+      const text = message.text ?? await this.#listen(message.voice!);
+      reply = await app.handleMessage(`telegram:${chatId}`, message.from?.first_name ?? "there", text);
+      if (message.voice) reply.text = `I heard: “${text}”\n\n${reply.text}`;
     } catch (error) {
-      console.error("Message failed:", (error as Error).message);
-      reply = { text: "Something went wrong on my side. Please try again." };
+      if (error instanceof UserError) reply = { text: error.message };
+      else {
+        console.error("Message failed:", (error as Error).message);
+        reply = { text: "Something went wrong on my side. Please try again." };
+      }
     }
     await this.send(chatId, reply);
   }

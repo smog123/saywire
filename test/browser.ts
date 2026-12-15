@@ -1,10 +1,15 @@
 // Drives the real app in Chromium with a virtual fingerprint reader, on testnet.
 // Run it while the app is running: npm run test:browser
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright-core";
 import { config } from "../src/config.ts";
 
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium" });
+const browser = await chromium.launch({ 
+  executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
+  args: ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream",
+    `--use-file-for-fake-audio-capture=${fileURLToPath(new URL("fixtures/send-fifty.wav", import.meta.url))}%noloop`],
+});
 const shots = process.env.SCREENSHOT_DIR;
 const viewport = { width: 390, height: 844 };
 
@@ -41,6 +46,13 @@ try {
   await secure.getByText("You're all set").waitFor({ timeout: 120_000 });
   console.log("Wallet created with a passkey");
   await say("balance", /\$100\.00/);
+
+  await chat.getByRole("button", { name: "Speak" }).click();
+  await chat.waitForTimeout(5000);
+  await chat.getByRole("button", { name: "Stop" }).click();
+  await chat.getByText("Send $50.00 to Uncle Ben?").waitFor({ timeout: 120_000 });
+  await snap(chat, "voice");
+  console.log("Voice note understood");
 
   await say("Send twenty dollars to Mum for medicine", /Send \$20\.00 to Mum for medicine\?/);
   await snap(chat, "chat");

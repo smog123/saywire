@@ -13,8 +13,10 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
+    "@huggingface/transformers": "^4.3.2",
     "@noble/ed25519": "^3.3.0",
     "@stellar/stellar-sdk": "^17.5.0",
+    "ogg-opus-decoder": "^1.7.5",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },

@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { UserError, type App } from "./app.ts";
 import { config } from "./config.ts";
 import { newToken } from "./store.ts";
+import { fromPcm16, MAX_PCM_BYTES, transcribe } from "./voice.ts";
 
 const asset = (path: string, type: string) => ({ type, body: readFileSync(new URL(path, import.meta.url)) });
 const html = (name: string) => asset(`../public/${name}.html`, "text/html; charset=utf-8");
@@ -49,6 +50,18 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new UserError("Invalid request.");
 }
 
+async function readAudio(req: IncomingMessage): Promise<Buffer> {
+  if (req.headers["content-type"] !== "application/octet-stream") throw new UserError("Expected audio.");
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > MAX_PCM_BYTES) throw new UserError("That voice note is too long.");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 function text(body: Record<string, unknown>, key: string): string {
   const value = body[key];
   if (typeof value !== "string" || !value) throw new UserError("Invalid request.");
@@ -68,6 +81,12 @@ function webUser(req: IncomingMessage) {
 }
 
 export function startWeb(app: App) {
+  const chat = async (userId: string, shown: string, message: string) => {
+    app.store.addMessage(userId, "user", shown);
+    const answer = await app.handleMessage(userId, "there", message);
+    app.store.addMessage(userId, "bot", answer.text, answer.link);
+  };
+
   const handle = async (req: IncomingMessage, res: ServerResponse) => {
     const url = new URL(req.url ?? "/", config.publicUrl);
     const [first = "", second = "", third = "", fourth = ""] = url.pathname.split("/").slice(1);
@@ -88,11 +107,15 @@ export function startWeb(app: App) {
       }
       if (post) {
         const message = text(await readJson(req), "text").slice(0, 500);
-        app.store.addMessage(user.id, "user", message);
-        const answer = await app.handleMessage(user.id, "there", message);
-        app.store.addMessage(user.id, "bot", answer.text, answer.link);
+        await chat(user.id, message, message);
         return json(res, 200, {}, user.cookie);
       }
+    }
+    if (post && first === "api" && second === "voice" && !third) {
+      const user = webUser(req);
+      const heard = (await transcribe(fromPcm16(await readAudio(req)))).slice(0, 500);
+      await chat(user.id, `🎤 ${heard}`, heard);
+      return json(res, 200, {}, user.cookie);
     }
     if (first === "api" && third) {
       switch (route) {
