@@ -13,6 +13,12 @@ export const config = {
   rpId: publicUrl.hostname,
   databasePath: process.env.DATABASE_PATH || "saywire.db",
   telegramToken: process.env.TELEGRAM_BOT_TOKEN || "",
+  twilio: {
+    sid: process.env.TWILIO_ACCOUNT_SID || "",
+    token: process.env.TWILIO_AUTH_TOKEN || "",
+    from: process.env.TWILIO_WHATSAPP_FROM || "+14155238886", // Twilio's shared sandbox number
+    webhookUrl: `${publicUrl.origin}/webhooks/whatsapp`,
+  },
   useClaude: Boolean(process.env.ANTHROPIC_API_KEY) || process.env.USE_CLAUDE === "1",
   voiceModel: process.env.VOICE_MODEL || "onnx-community/whisper-base.en",
   modelCache: process.env.MODEL_CACHE || ".models",

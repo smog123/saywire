@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import { UserError, type App } from "./app.ts";
 import { config } from "./config.ts";
 import { newToken } from "./store.ts";
+import type { WhatsApp } from "./whatsapp.ts";
 import { fromPcm16, MAX_PCM_BYTES, transcribe } from "./voice.ts";
 
 const asset = (path: string, type: string) => ({ type, body: readFileSync(new URL(path, import.meta.url)) });
@@ -36,13 +37,20 @@ function reply(res: ServerResponse, status: number, type: string, body: string |
 const json = (res: ServerResponse, status: number, body: unknown, extra = {}) =>
   reply(res, status, "application/json", JSON.stringify(body), extra);
 
+async function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req) {
+    size += chunk.length;
+    if (size > limit) throw new UserError("Request too large.");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks);
+}
+
 async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
   if (!req.headers["content-type"]?.startsWith("application/json")) throw new UserError("Expected JSON.");
-  let body = "";
-  for await (const chunk of req) {
-    body += chunk;
-    if (body.length > 20_000) throw new UserError("Request too large.");
-  }
+  const body = (await readBody(req, 20_000)).toString();
   try {
     const value = JSON.parse(body);
     if (value && typeof value === "object") return value;
@@ -50,16 +58,9 @@ async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> 
   throw new UserError("Invalid request.");
 }
 
-async function readAudio(req: IncomingMessage): Promise<Buffer> {
+function readAudio(req: IncomingMessage): Promise<Buffer> {
   if (req.headers["content-type"] !== "application/octet-stream") throw new UserError("Expected audio.");
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    size += chunk.length;
-    if (size > MAX_PCM_BYTES) throw new UserError("That voice note is too long.");
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks);
+  return readBody(req, MAX_PCM_BYTES);
 }
 
 function text(body: Record<string, unknown>, key: string): string {
@@ -80,7 +81,7 @@ function webUser(req: IncomingMessage) {
   };
 }
 
-export function startWeb(app: App) {
+export function startWeb(app: App, whatsapp?: WhatsApp) {
   const chat = async (userId: string, shown: string, message: string) => {
     app.store.addMessage(userId, "user", shown);
     const answer = await app.handleMessage(userId, "there", message);
@@ -97,6 +98,17 @@ export function startWeb(app: App) {
     if (get && first in PAGES && !third) {
       const page = PAGES[first as keyof typeof PAGES];
       return reply(res, 200, page.type, page.body);
+    }
+
+    if (post && whatsapp && url.pathname === "/webhooks/whatsapp") {
+      const params = new URLSearchParams((await readBody(req, 20_000)).toString());
+      const signature = req.headers["x-twilio-signature"];
+      if (typeof signature !== "string" || !whatsapp.isGenuine(params, signature)) {
+        return json(res, 403, { error: "Invalid signature." });
+      }
+      reply(res, 200, "text/xml", "<Response/>"); // answer now; Twilio gives up after 15 seconds
+      whatsapp.handle(app, params).catch((error) => console.error(error.message));
+      return;
     }
 
     const route = `${req.method} ${second}${fourth ? `/${fourth}` : ""}`;

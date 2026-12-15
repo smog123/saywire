@@ -24,9 +24,16 @@ npm start       # open http://localhost:3000
 
 Type "Send 20 dollars to Mum for medicine", or press **Speak** and say it, then follow the links.
 
-The first start downloads a speech model of about 80 MB. Voice notes are turned into text on your own machine and never sent to another service.
+The first start downloads a speech model of about 80 MB. Recordings are turned into text on your own machine. If you turn on Claude, it receives the text of each request, never the recording.
 
-Optional settings, such as Telegram and Claude, are described in [`.env.example`](.env.example). Without Claude, built-in rules understand plain English requests.
+Optional settings are described in [`.env.example`](.env.example). Without Claude, built-in rules understand plain English requests.
+
+### Chat on Telegram or WhatsApp
+
+Phones need an https address, because passkeys don't work without one. Point a tunnel or host at port 3000 and set `PUBLIC_URL` to its address before anyone creates a wallet: **wallets are tied to that domain**.
+
+- **Telegram:** create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`.
+- **WhatsApp:** set `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. In Twilio's WhatsApp sandbox settings, set "When a message comes in" to `PUBLIC_URL/webhooks/whatsapp`.
 
 ## How it works
 
@@ -61,6 +68,7 @@ sequenceDiagram
 | Understanding requests | [`src/parse.ts`](src/parse.ts) |
 | Voice notes | [`src/voice.ts`](src/voice.ts) |
 | Stellar transactions | [`src/stellar.ts`](src/stellar.ts) |
+| Telegram and WhatsApp | [`src/telegram.ts`](src/telegram.ts), [`src/whatsapp.ts`](src/whatsapp.ts) |
 | Setup, approval and claim pages | [`public/`](public) |
 
 ## Security
