@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approve your transfer</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/approve.js"></script>
+</head>
+<body>
+<div class="letter"><main class="sheet">
+  <h1 id="title">Check and approve</h1>
+  <section id="details" hidden>
+    <p class="amount" id="amount"></p>
+    <dl>
+      <dt>To</dt><dd id="recipient"></dd>
+      <dt id="note-label">For</dt><dd id="note"></dd>
+      <dt>Fee</dt><dd>$0.00</dd>
+    </dl>
+  </section>
+  <section id="review" hidden>
+    <button id="approve">Approve and send</button>
+    <p class="muted small">Not what you asked for? Close this page and nothing will be sent.</p>
+  </section>
+  <section id="share" hidden>
+    <p>Send this private link to <strong id="share-name"></strong>. Anyone who has it can collect the money, so share it only with them.</p>
+    <a class="button" id="whatsapp" target="_blank" rel="noopener noreferrer">Share on WhatsApp</a>
+    <button class="quiet" id="copy">Copy link</button>
+    <p class="muted small">If nobody collects it within 7 days, the money comes back to you.</p>
+  </section>
+  <p id="finished" hidden></p>
+  <p><a id="receipt" class="small" target="_blank" rel="noopener noreferrer" hidden>See it on the Stellar network</a></p>
+  <p id="error" class="error" role="alert" hidden></p>
+</main></div>
+</body>
+</html>

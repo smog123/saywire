@@ -5,3 +5,5 @@ node_modules/
 !.env.example
 .stellar/
 test_snapshots/
+*.db
+*.db-*

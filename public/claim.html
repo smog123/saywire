@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Money for you</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/claim.js"></script>
+</head>
+<body>
+<div class="letter"><main class="sheet">
+  <h1 id="title">Money for you</h1>
+  <section id="details" hidden>
+    <p class="amount" id="amount"></p>
+    <p id="local" class="muted" hidden></p>
+    <p id="note" hidden></p>
+  </section>
+  <section id="collect" hidden>
+    <button id="claim">Collect as cash</button>
+    <p class="muted small">You don&#39;t need an app or an account. <span id="expiry"></span></p>
+  </section>
+  <section id="done" hidden>
+    <p>Show this code to the cash agent:</p>
+    <p class="code" id="code"></p>
+    <p class="muted small">Demo: the cash pickup is simulated. The payment itself is a real transaction on the Stellar test network.</p>
+    <p><a id="receipt" class="small" target="_blank" rel="noopener noreferrer">See it on the Stellar network</a></p>
+  </section>
+  <p id="error" class="error" role="alert" hidden></p>
+</main></div>
+</body>
+</html>

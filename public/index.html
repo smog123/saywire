@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Saywire</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/index.js"></script>
+</head>
+<body>
+<div class="letter chat"><main class="sheet">
+  <header><h1>Saywire</h1><p class="muted small">Send money home by saying so. Test dollars only.</p></header>
+  <div id="log" role="log" aria-live="polite" tabindex="0" aria-label="Conversation"></div>
+  <p id="error" class="error small" role="alert" hidden></p>
+  <form class="composer">
+    <input id="text" aria-label="Message" placeholder="Send 20 dollars to Mum" autocomplete="off" maxlength="500" required>
+    <button>Send</button>
+  </form>
+</main></div>
+</body>
+</html>

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Set up your wallet</title>
+<link rel="icon" href="/favicon.svg">
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/setup.js"></script>
+</head>
+<body>
+<div class="letter"><main class="sheet">
+  <h1 id="title">Set up your wallet</h1>
+  <section id="start" hidden>
+    <p>Your fingerprint, face or PIN will be the only way to approve a payment. Not even Saywire can move your money without it.</p>
+    <button id="create">Create my wallet</button>
+    <p class="muted small">Your fingerprint never leaves this device. This is a demo with test dollars, not real money.</p>
+  </section>
+  <section id="done" hidden>
+    <p>Your wallet is ready. Go back to the chat and say who you want to pay.</p>
+  </section>
+  <p id="error" class="error" role="alert" hidden></p>
+</main></div>
+</body>
+</html>

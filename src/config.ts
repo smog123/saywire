@@ -1,0 +1,25 @@
+function required(name: string): string {
+  const value = process.env[name];
+  if (!value) throw new Error(`${name} is missing. Run "npm run setup" first.`);
+  return value;
+}
+
+const publicUrl = new URL(process.env.PUBLIC_URL || "http://localhost:3000");
+
+export const config = {
+  port: Number(process.env.PORT || 3000),
+  publicUrl: publicUrl.origin,
+  /** Passkeys are bound to this domain, so changing it orphans existing wallets. */
+  rpId: publicUrl.hostname,
+  databasePath: process.env.DATABASE_PATH || "saywire.db",
+  telegramToken: process.env.TELEGRAM_BOT_TOKEN || "",
+  useClaude: Boolean(process.env.ANTHROPIC_API_KEY) || process.env.USE_CLAUDE === "1",
+  payoutCurrency: (process.env.PAYOUT_CURRENCY || "USD").toUpperCase(),
+  stellar: {
+    get relayerSecret() { return required("RELAYER_SECRET"); },
+    get issuerSecret() { return required("ISSUER_SECRET"); },
+    get token() { return required("TOKEN_CONTRACT_ID"); },
+    get escrow() { return required("ESCROW_CONTRACT_ID"); },
+    get walletWasmHash() { return required("WALLET_WASM_HASH"); },
+  },
+};
