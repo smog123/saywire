@@ -1,5 +1,5 @@
 import { UserError, type App, type Reply } from "./app.ts";
-import { fromOggOpus, transcribe } from "./voice.ts";
+import { config } from "./config.ts";
 
 export interface Incoming {
   userId: string;
@@ -14,6 +14,10 @@ export async function respond(app: App, message: Incoming): Promise<Reply> {
   try {
     if (message.text) return await app.handleMessage(message.userId, message.name, message.text);
     if (!message.voice) return { text: "Please type your request or send a voice note." };
+    if (!config.serverVoice) {
+      return { text: `I can't listen to voice notes here yet. Please type your request, or speak to me at ${config.publicUrl}` };
+    }
+    const { fromOggOpus, transcribe } = await import("./voice.ts"); // large, so only loaded when used
     const heard = await transcribe(await fromOggOpus(await message.voice()));
     const reply = await app.handleMessage(message.userId, message.name, heard);
     return { ...reply, text: `I heard: “${heard}”\n\n${reply.text}` };

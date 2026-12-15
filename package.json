@@ -4,24 +4,31 @@
   "type": "module",
   "scripts": {
     "setup": "tsx --env-file-if-exists=.env scripts/setup-testnet.ts",
-    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "start": "npm run build && npm run serve",
     "test": "tsc && tsx --test test/*.test.ts",
     "test:contracts": "cargo test",
     "test:browser": "tsx --env-file-if-exists=.env test/browser.ts",
     "test:testnet": "tsx --env-file-if-exists=.env scripts/testnet-e2e.ts",
-    "build:contracts": "stellar contract build && cp target/wasm32v1-none/release/remit_escrow.wasm target/wasm32v1-none/release/passkey_wallet.wasm contracts/wasm/"
+    "build:contracts": "stellar contract build && cp target/wasm32v1-none/release/remit_escrow.wasm target/wasm32v1-none/release/passkey_wallet.wasm contracts/wasm/",
+    "build": "tsx scripts/build.ts",
+    "serve": "node --import tsx --env-file-if-exists=.env src/main.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
+    "@electric-sql/pglite": "^0.6.3",
     "@huggingface/transformers": "^4.3.2",
     "@noble/ed25519": "^3.3.0",
     "@stellar/stellar-sdk": "^17.5.0",
+    "esbuild": "^0.28.2",
     "ogg-opus-decoder": "^1.7.5",
+    "onnxruntime-web": "^1.31.0-dev.20260914-8d85527a0",
+    "pg": "^8.23.1",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/node": "^24.19.5",
+    "@types/pg": "^8.23.1",
     "playwright-core": "^1.66.0",
     "typescript": "^7.0.2"
   },

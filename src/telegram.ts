@@ -1,7 +1,8 @@
+import { createHash } from "node:crypto";
 import { UserError, type App, type Reply } from "./app.ts";
 import { respond } from "./channel.ts";
 
-interface Update {
+export interface Update {
   update_id: number;
   message?: {
     chat: { id: number; type: string };
@@ -11,7 +12,6 @@ interface Update {
   };
 }
 
-/** Long polling, so it works from a laptop without a public address. */
 export class Telegram {
   #token: string;
 
@@ -47,7 +47,21 @@ export class Telegram {
     });
   }
 
-  async run(app: App) {
+  /** Proves that webhook calls come from Telegram. */
+  get webhookSecret() {
+    return createHash("sha256").update(`saywire webhook ${this.#token}`).digest("hex");
+  }
+
+  /** Telegram calls us, which also wakes a sleeping free host. */
+  async useWebhook(publicUrl: string) {
+    await this.#call("setWebhook", {
+      url: `${publicUrl}/webhooks/telegram`, secret_token: this.webhookSecret, allowed_updates: ["message"],
+    });
+  }
+
+  /** We ask Telegram for messages, which works on a laptop without a public address. */
+  async poll(app: App) {
+    await this.#call("deleteWebhook", {}).catch((error) => console.error(error.message));
     let offset = 0;
     for (;;) {
       try {
@@ -55,7 +69,7 @@ export class Telegram {
           { offset, timeout: 30, allowed_updates: ["message"] }, 45_000);
         for (const update of updates) {
           offset = update.update_id + 1;
-          this.#handle(app, update).catch((error) => console.error(error.message));
+          this.handle(app, update).catch((error) => console.error(error.message));
         }
       } catch (error) {
         console.error((error as Error).message);
@@ -73,7 +87,7 @@ export class Telegram {
     return new Uint8Array(await res.arrayBuffer());
   }
 
-  async #handle(app: App, { message }: Update) {
+  async handle(app: App, { message }: Update) {
     if (!message || message.chat.type !== "private") return; // links must never land in a group
     const chatId = String(message.chat.id);
     const { voice } = message;

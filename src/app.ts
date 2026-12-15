@@ -25,6 +25,7 @@ export const dollars = (cents: number) =>
   (cents / 100).toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 const STATUS_TEXT: Partial<Record<Transfer["status"], string>> = {
+  sending: "being sent",
   pending: "waiting to be collected",
   claiming: "being collected",
   claimed: "collected",
@@ -45,7 +46,7 @@ export class App {
   // ---- Chat ----
 
   async handleMessage(userId: string, name: string, text: string): Promise<Reply> {
-    const user = this.store.user(userId, name);
+    const user = await this.store.user(userId, name);
     if (!user.wallet) {
       return {
         text: `Hi ${user.name}! I send money home when you tell me to.\n\nFirst, set up your wallet with your fingerprint, face or PIN. You'll get ${dollars(WELCOME_CENTS)} in test dollars to try it.`,
@@ -53,7 +54,7 @@ export class App {
       };
     }
     if (/^\/?cancel\b/i.test(text.trim())) {
-      return { text: this.store.cancelDrafts(userId) ? "Cancelled. Nothing was sent." : "There's nothing waiting to cancel." };
+      return { text: await this.store.cancelDrafts(userId) ? "Cancelled. Nothing was sent." : "There's nothing waiting to cancel." };
     }
 
     const intent = await parseMessage(text.slice(0, 500));
@@ -61,7 +62,7 @@ export class App {
       case "balance":
         return { text: `You have ${dollars(await stellar.balanceCents(user.wallet))} in test dollars.` };
       case "history": {
-        const lines = this.store.recentTransfers(userId)
+        const lines = (await this.store.recentTransfers(userId))
           .map((t) => `${dollars(t.cents)} to ${t.recipient}: ${STATUS_TEXT[t.status] ?? t.status}`);
         return { text: lines.length ? lines.join("\n") : "You haven't sent anything yet." };
       }
@@ -87,8 +88,8 @@ export class App {
     if (send.cents > balance) {
       return { text: `You have ${dollars(balance)}, which isn't enough to send ${dollars(send.cents)}.` };
     }
-    this.store.cancelDrafts(userId); // only the latest request can be approved
-    const transfer = this.store.createTransfer(userId, send.cents, send.recipient, send.note);
+    await this.store.cancelDrafts(userId); // only the latest request can be approved
+    const transfer = await this.store.createTransfer(userId, send.cents, send.recipient, send.note);
     const local = await localEstimate(send.cents);
     return {
       text: [
@@ -103,15 +104,15 @@ export class App {
 
   // ---- Wallet setup ----
 
-  setupDetails(token: string) {
-    const user = this.store.userBySetupToken(token);
+  async setupDetails(token: string) {
+    const user = await this.store.userBySetupToken(token);
     if (!user) throw new UserError("This setup link isn't valid. Ask the assistant for a new one.");
     return { name: user.name, rpId: config.rpId, ready: Boolean(user.wallet) };
   }
 
   async createWallet(token: string, credentialId: string, spki: Buffer) {
-    if (this.setupDetails(token).ready) throw new UserError("Your wallet is already set up.");
-    const user = this.store.userBySetupToken(token)!;
+    if ((await this.setupDetails(token)).ready) throw new UserError("Your wallet is already set up.");
+    const user = (await this.store.userBySetupToken(token))!;
     let publicKey: Buffer;
     try {
       publicKey = publicKeyFromSpki(spki);
@@ -123,7 +124,7 @@ export class App {
     try {
       const wallet = await stellar.createWallet(publicKey, createHash("sha256").update(config.rpId).digest());
       await stellar.mintTestDollars(wallet, WELCOME_CENTS);
-      this.store.setWallet(user.id, credentialId, wallet);
+      await this.store.setWallet(user.id, credentialId, wallet);
     } finally {
       this.#creatingWallet.delete(user.id);
     }
@@ -134,20 +135,20 @@ export class App {
 
   // ---- Approval ----
 
-  #openDraft(id: string): Transfer {
-    const transfer = this.store.transfer(id);
+  async #openDraft(id: string): Promise<Transfer> {
+    const transfer = await this.store.transfer(id);
     if (!transfer) throw new UserError("This approval link isn't valid.");
     if (transfer.status === "draft" && transfer.created_at + DRAFT_LIFETIME_SECS < nowSecs()) {
-      this.store.advance(id, "draft", "cancelled");
+      await this.store.advance(id, "draft", "cancelled");
       transfer.status = "cancelled";
     }
     if (transfer.status === "cancelled") throw new UserError("This request has expired. Ask the assistant again.");
     return transfer;
   }
 
-  approvalDetails(id: string) {
-    const t = this.#openDraft(id);
-    const user = this.store.userById(t.user_id)!;
+  async approvalDetails(id: string) {
+    const t = await this.#openDraft(id);
+    const user = (await this.store.userById(t.user_id))!;
     return {
       cents: t.cents, recipient: t.recipient, note: t.note, sender: user.name,
       open: t.status === "draft", status: STATUS_TEXT[t.status] ?? t.status,
@@ -156,17 +157,17 @@ export class App {
   }
 
   async prepareApproval(id: string, claimKey: Buffer) {
-    const transfer = this.#openDraft(id);
+    const transfer = await this.#openDraft(id);
     if (transfer.status !== "draft") throw new UserError("This transfer was already approved.");
     if (claimKey.length !== 32) throw new UserError("Invalid claim key.");
-    const user = this.store.userById(transfer.user_id)!;
+    const user = (await this.store.userById(transfer.user_id))!;
     const prepared = await stellar.prepareSend({
       wallet: user.wallet!, cents: transfer.cents, claimKey,
       expiresAt: nowSecs() + TRANSFER_LIFETIME_SECS,
     });
     const saved = JSON.stringify({ ...prepared,
       claimKey: claimKey.toString("base64"), challenge: prepared.challenge.toString("base64") });
-    if (!this.store.advance(id, "draft", "draft", { prepared: saved })) {
+    if (!await this.store.advance(id, "draft", "draft", { prepared: saved })) {
       throw new UserError("This transfer was already approved.");
     }
     return {
@@ -176,7 +177,7 @@ export class App {
   }
 
   async submitApproval(id: string, assertion: { authenticatorData: Buffer; clientDataJSON: Buffer; signature: Buffer }) {
-    const transfer = this.#openDraft(id);
+    const transfer = await this.#openDraft(id);
     if (!transfer.prepared) throw new UserError("Please approve again.");
     const raw = JSON.parse(transfer.prepared);
     const prepared: stellar.PreparedSend = { ...raw,
@@ -187,16 +188,18 @@ export class App {
     } catch (error) {
       throw new UserError((error as Error).message);
     }
-    if (!this.store.advance(id, "draft", "sending")) throw new UserError("This transfer was already approved.");
+    if (!await this.store.advance(id, "draft", "sending")) throw new UserError("This transfer was already approved.");
+    let sent: { hash: string; escrowId: number };
     try {
-      const { hash, escrowId } = await stellar.submitSend(prepared, { ...assertion, signature });
-      this.store.advance(id, "sending", "pending",
-        { send_hash: hash, escrow_id: escrowId, expires_at: prepared.expiresAt });
+      sent = await stellar.submitSend(prepared, { ...assertion, signature });
     } catch (error) {
       // submit() only fails once the transaction can no longer land.
-      this.store.advance(id, "sending", "draft");
+      await this.store.advance(id, "sending", "draft");
       throw error;
     }
+    // The money has moved, so from here the transfer must never go back to draft.
+    await retry(() => this.store.advance(id, "sending", "pending",
+      { send_hash: sent.hash, escrow_id: sent.escrowId, expires_at: prepared.expiresAt }));
     this.#notify(transfer.user_id, {
       text: `Sent ${dollars(transfer.cents)} to ${transfer.recipient}. Share the claim link from the approval page. I'll tell you when they collect it.`,
     });
@@ -204,47 +207,47 @@ export class App {
 
   // ---- Claim ----
 
-  #claimable(claimId: string): Transfer {
-    const transfer = this.store.transferByClaimId(claimId);
+  async #claimable(claimId: string): Promise<Transfer> {
+    const transfer = await this.store.transferByClaimId(claimId);
     if (!transfer?.send_hash) throw new UserError("This claim link isn't valid.");
     return transfer;
   }
 
   async claimDetails(claimId: string) {
-    const t = this.#claimable(claimId);
+    const t = await this.#claimable(claimId);
     return {
       cents: t.cents, recipient: t.recipient, note: t.note,
-      sender: this.store.userById(t.user_id)!.name, status: t.status, expiresAt: t.expires_at,
+      sender: (await this.store.userById(t.user_id))!.name, status: t.status, expiresAt: t.expires_at,
       local: await localEstimate(t.cents),
       payload: (await stellar.claimPayload(t.escrow_id!)).toString("base64url"),
     };
   }
 
   async claim(claimId: string, signature: Buffer) {
-    const t = this.#claimable(claimId);
+    const t = await this.#claimable(claimId);
     // Check the signature here too, so a wrong link can't hold up the real one.
     const claimKey = Buffer.from(JSON.parse(t.prepared!).claimKey, "base64");
     const key = createPublicKey({ key: Buffer.concat([ED25519_SPKI_PREFIX, claimKey]), format: "der", type: "spki" });
     if (!verify(null, await stellar.claimPayload(t.escrow_id!), key, signature)) {
       throw new UserError("This claim link is incomplete. Ask the sender to share it again.");
     }
-    if (t.status === "claimed") return { pickupCode: t.pickup_code!, hash: t.settle_hash! };
+    if (t.status === "claimed") return { pickupCode: t.pickup_code!, hash: t.settle_hash };
     if (t.status === "pending" && t.expires_at! <= nowSecs()) {
       throw new UserError("This transfer has expired and is going back to the sender.");
     }
-    if (!this.store.advance(t.id, "pending", "claiming")) {
+    if (!await this.store.advance(t.id, "pending", "claiming")) {
       throw new UserError(t.status === "claiming"
         ? "This transfer is being collected. Try again in a moment."
         : "This transfer was returned to the sender.");
     }
     try {
-      const { hash } = await stellar.submitClaim(t.escrow_id!, signature);
+      const hash = await settled(t.escrow_id!, "Claimed", () => stellar.submitClaim(t.escrow_id!, signature));
       const pickupCode = `${randomInt(1000, 10000)}-${randomInt(1000, 10000)}`;
-      this.store.advance(t.id, "claiming", "claimed", { settle_hash: hash, pickup_code: pickupCode });
+      await this.store.advance(t.id, "claiming", "claimed", { settle_hash: hash, pickup_code: pickupCode });
       this.#notify(t.user_id, { text: `${t.recipient} collected your ${dollars(t.cents)}.` });
       return { pickupCode, hash };
     } catch (error) {
-      this.store.advance(t.id, "claiming", "pending");
+      await this.store.advance(t.id, "claiming", "pending");
       throw error;
     }
   }
@@ -252,14 +255,14 @@ export class App {
   // ---- Refunds ----
 
   async refundExpired() {
-    for (const t of this.store.expiredTransfers()) {
-      if (!this.store.advance(t.id, "pending", "refunding")) continue;
+    for (const t of await this.store.expiredTransfers()) {
+      if (!await this.store.advance(t.id, "pending", "refunding")) continue;
       try {
-        const { hash } = await stellar.submitRefund(t.escrow_id!);
-        this.store.advance(t.id, "refunding", "refunded", { settle_hash: hash });
+        const hash = await settled(t.escrow_id!, "Refunded", () => stellar.submitRefund(t.escrow_id!));
+        await this.store.advance(t.id, "refunding", "refunded", { settle_hash: hash });
         this.#notify(t.user_id, { text: `${t.recipient} didn't collect ${dollars(t.cents)} in time, so it's back in your wallet.` });
       } catch (error) {
-        this.store.advance(t.id, "refunding", "pending");
+        await this.store.advance(t.id, "refunding", "pending");
         console.error("Refund failed, will retry:", (error as Error).message);
       }
     }
@@ -267,6 +270,27 @@ export class App {
 
   #notify(userId: string, reply: Reply) {
     this.notify(userId, reply).catch((error) => console.error("Could not notify:", error.message));
+  }
+}
+
+async function retry<T>(action: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let left = attempts - 1; ; left--) {
+    try {
+      return await action();
+    } catch (error) {
+      if (left === 0) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+    }
+  }
+}
+
+/** Submits a claim or refund. If a restart hid an earlier success, accepts that instead. */
+async function settled(escrowId: number, goal: "Claimed" | "Refunded", submit: () => Promise<{ hash: string }>) {
+  try {
+    return (await submit()).hash;
+  } catch (error) {
+    if (await stellar.escrowStatus(escrowId).catch(() => undefined) === goal) return null;
+    throw error;
   }
 }
 

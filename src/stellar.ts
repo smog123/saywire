@@ -175,6 +175,11 @@ export async function claimPayload(escrowId: number): Promise<Buffer> {
     config.stellar.escrow, "claim_payload", u64(escrowId), address(payoutAddress())));
 }
 
+export async function escrowStatus(escrowId: number): Promise<"Pending" | "Claimed" | "Refunded"> {
+  const { status } = await read<{ status: number }>(config.stellar.escrow, "get_transfer", u64(escrowId));
+  return (["Pending", "Claimed", "Refunded"] as const)[status]!;
+}
+
 export function submitClaim(escrowId: number, signature: Buffer) {
   return submit(new Contract(config.stellar.escrow)
     .call("claim", u64(escrowId), address(payoutAddress()), bytes(signature)));

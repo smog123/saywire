@@ -24,16 +24,28 @@ npm start       # open http://localhost:3000
 
 Type "Send 20 dollars to Mum for medicine", or press **Speak** and say it, then follow the links.
 
-The first start downloads a speech model of about 80 MB. Recordings are turned into text on your own machine. If you turn on Claude, it receives the text of each request, never the recording.
+The first time you speak, your browser downloads a speech model of about 80 MB. Recordings are turned into text inside the browser and never uploaded. If you turn on Claude, it receives the text of each request, never the recording.
 
 Optional settings are described in [`.env.example`](.env.example). Without Claude, built-in rules understand plain English requests.
 
+### Put it online for free
+
+[`render.yaml`](render.yaml) runs the app on [Render](https://render.com), with data in [Neon](https://neon.com) Postgres. Both have free plans.
+
+1. Create a Neon project and copy its connection string.
+2. Run `npm run setup -- .env.render` to create separate testnet accounts for the hosted app. Put the three public values it saves into your copy of `render.yaml`.
+3. In Render, choose **New → Blueprint**, pick your repository, and enter `DATABASE_URL`, `RELAYER_SECRET` and `ISSUER_SECRET`.
+
+Render's free plan sleeps after 15 minutes without visitors, and the next visit takes about a minute to wake it. Expired transfers are refunded hourly while it's awake.
+
 ### Chat on Telegram or WhatsApp
 
-Phones need an https address, because passkeys don't work without one. Point a tunnel or host at port 3000 and set `PUBLIC_URL` to its address before anyone creates a wallet: **wallets are tied to that domain**.
+Phones need an https address, because passkeys don't work without one. Render provides one. Anywhere else, set `PUBLIC_URL` before anyone creates a wallet: **wallets are tied to that domain**.
 
-- **Telegram:** create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`.
-- **WhatsApp:** set `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. In Twilio's WhatsApp sandbox settings, set "When a message comes in" to `PUBLIC_URL/webhooks/whatsapp`.
+- **Telegram:** create a bot with @BotFather and set `TELEGRAM_BOT_TOKEN`. Use a separate bot for local development, because only one running copy can receive a bot's messages.
+- **WhatsApp:** set `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN`. In Twilio's WhatsApp sandbox settings, set "When a message comes in" to your address followed by `/webhooks/whatsapp`.
+
+Voice notes sent in these apps are transcribed on the server, which needs about 1 GB of memory. The Render setup turns that off with `SERVER_VOICE=0`; people can speak in the web chat instead.
 
 ## How it works
 
@@ -66,7 +78,8 @@ sequenceDiagram
 | Passkey wallet contract | [`contracts/wallet`](contracts/wallet/src/lib.rs) |
 | Conversation and transfer logic | [`src/app.ts`](src/app.ts) |
 | Understanding requests | [`src/parse.ts`](src/parse.ts) |
-| Voice notes | [`src/voice.ts`](src/voice.ts) |
+| Voice in the browser | [`web/speech-worker.js`](web/speech-worker.js) |
+| Voice notes from chat apps | [`src/voice.ts`](src/voice.ts) |
 | Stellar transactions | [`src/stellar.ts`](src/stellar.ts) |
 | Telegram and WhatsApp | [`src/telegram.ts`](src/telegram.ts), [`src/whatsapp.ts`](src/whatsapp.ts) |
 | Setup, approval and claim pages | [`public/`](public) |

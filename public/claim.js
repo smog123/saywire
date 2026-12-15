@@ -14,7 +14,8 @@ async function collect(details) {
   const result = await api(`claim/${token}`, { signature: toBase64url(signature) });
   $("title").textContent = "Your cash is ready";
   $("code").textContent = result.pickupCode;
-  $("receipt").href = explorer(result.hash);
+  if (result.hash) $("receipt").href = explorer(result.hash);
+  show("receipt", Boolean(result.hash));
   show("collect", false);
   show("done");
 }

@@ -23,8 +23,8 @@ async function load() {
   }
 }
 
-async function say(text) {
-  await api("chat", { text });
+async function say(text, spoken = false) {
+  await api("chat", { text, spoken });
   await loading; // a poll already running may have missed the answer
   await refresh();
 }
@@ -84,13 +84,36 @@ $("record").addEventListener("click", async () => {
   }
 });
 
+let worker;
+
+/** Runs speech recognition in this browser. The recording is never uploaded. */
+function transcribe(samples) {
+  worker ??= new Worker("/build/speech-worker.js", { type: "module" });
+  return new Promise((resolve, reject) => {
+    const stop = (error) => {
+      worker?.terminate();
+      worker = undefined; // start fresh next time
+      console.error(error);
+      reject(new Problem("Voice isn't working in this browser. Please type instead."));
+    };
+    worker.onerror = (event) => stop(event.message);
+    worker.onmessage = ({ data }) => {
+      if (data.error) stop(data.error);
+      else if (data.progress !== undefined) $("record").textContent = `Getting voice ready ${data.progress}%`;
+      else if (data.ready) $("record").textContent = "Listening…";
+      else resolve(data.text);
+    };
+    worker.postMessage(samples, [samples.buffer]);
+  });
+}
+
 async function sendVoice(blob) {
   const context = new OfflineAudioContext(1, 1, 16_000); // decoding also resamples to 16 kHz
-  const samples = (await context.decodeAudioData(await blob.arrayBuffer())).getChannelData(0);
-  const pcm = Int16Array.from(samples, (s) => Math.max(-1, Math.min(1, s)) * 32767);
-  await api("voice", pcm);
-  await loading;
-  await refresh();
+  const samples = (await context.decodeAudioData(await blob.arrayBuffer())).getChannelData(0).slice();
+  const peak = samples.reduce((max, sample) => Math.max(max, Math.abs(sample)), 0);
+  const text = samples.length > 4000 && peak > 0.01 ? await transcribe(samples) : "";
+  if (!/\w/.test(text)) throw new Problem("I couldn't hear anything. Please try again.");
+  await say(text, true);
 }
 
 try {
@@ -99,4 +122,4 @@ try {
 } catch (error) {
   fail(error);
 }
-setInterval(() => refresh().catch(() => {}), 2000);
+setInterval(() => document.hidden || refresh().catch(() => {}), 2000);

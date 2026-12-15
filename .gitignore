@@ -5,6 +5,6 @@ node_modules/
 !.env.example
 .stellar/
 test_snapshots/
-*.db
-*.db-*
+saywire-data/
 .models/
+public/build/

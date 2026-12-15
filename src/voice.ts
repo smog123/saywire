@@ -6,7 +6,6 @@ import { config } from "./config.ts";
 
 export const SAMPLE_RATE = 16_000;
 const MAX_SECONDS = 30; // the model's own window
-export const MAX_PCM_BYTES = MAX_SECONDS * SAMPLE_RATE * 2;
 
 env.cacheDir = config.modelCache;
 
@@ -41,7 +40,7 @@ export function transcribe(audio: Float32Array): Promise<string> {
   return run;
 }
 
-/** 16-bit mono PCM at 16 kHz, as recorded by the web chat. */
+/** 16-bit mono PCM at 16 kHz, as stored in WAV files. */
 export function fromPcm16(data: Buffer): Float32Array {
   const audio = new Float32Array(Math.floor(data.length / 2));
   for (let i = 0; i < audio.length; i++) audio[i] = data.readInt16LE(i * 2) / 32768;

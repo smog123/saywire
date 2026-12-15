@@ -1,0 +1,29 @@
+# Free hosting on Render. See "Put it online for free" in the README.
+services:
+  - type: web
+    name: saywire
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci && npm run build
+    startCommand: npm run serve
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: SERVER_VOICE # the free plan has too little memory for speech recognition
+        value: "0"
+      # Public testnet contracts, created by "npm run setup"
+      - key: TOKEN_CONTRACT_ID
+        value: CC3SCEP72DJBUW75WYFCX7SGK3VASVJ2LW6AS6B2FK2IWQIFX5RY5G7L
+      - key: ESCROW_CONTRACT_ID
+        value: CCJWBXTG2J72DSHVBW4YHDFF4YOKPYD76T2DTUGTBR3YXRATT6M3I7HW
+      - key: WALLET_WASM_HASH
+        value: 0a17eb1af0898839b686e67afcfe076c11125f1d84894ba29890db70e44a47fa
+      # Secrets, entered in Render and never stored here
+      - key: DATABASE_URL
+        sync: false
+      - key: RELAYER_SECRET
+        sync: false
+      - key: ISSUER_SECRET
+        sync: false

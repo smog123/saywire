@@ -15,11 +15,8 @@ export class Problem extends Error {}
 export async function api(path, body) {
   let res;
   try {
-    const binary = ArrayBuffer.isView(body);
     res = await fetch(`/api/${path}`, body && {
-      method: "POST",
-      headers: { "content-type": binary ? "application/octet-stream" : "application/json" },
-      body: binary ? body : JSON.stringify(body),
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
     });
   } catch {
     throw new Problem("You seem to be offline. Check your connection and try again.");
